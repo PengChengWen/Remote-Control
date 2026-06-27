@@ -176,8 +176,8 @@ func main() {
 
 	h := newHub()
 	upgrader := websocket.Upgrader{
-		ReadBufferSize:  1024,
-		WriteBufferSize: 1024,
+		ReadBufferSize:  1 << 20,
+		WriteBufferSize: 1 << 20,
 		CheckOrigin: func(r *http.Request) bool {
 			return true
 		},

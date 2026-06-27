@@ -8,39 +8,109 @@
     :root {
       color-scheme: dark;
       font-family: "Segoe UI", Arial, sans-serif;
-      background: #101418;
+      background: #0d1116;
       color: #e8edf2;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
-    header {
-      display: flex; align-items: center; gap: 12px; padding: 10px 14px;
-      background: #151b21; border-bottom: 1px solid #26313a;
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
     }
-    h1 { font-size: 16px; margin: 0; font-weight: 650; }
-    .status { color: #a9b7c5; font-size: 13px; margin-left: auto; }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #151b21;
+      border-bottom: 1px solid #26313a;
+    }
+    h1 {
+      font-size: 16px;
+      margin: 0;
+      font-weight: 650;
+    }
     button {
-      border: 1px solid #344451; background: #202a32; color: #e8edf2;
-      border-radius: 6px; height: 32px; padding: 0 12px; cursor: pointer;
+      border: 1px solid #344451;
+      background: #202a32;
+      color: #e8edf2;
+      border-radius: 6px;
+      height: 32px;
+      padding: 0 12px;
+      cursor: pointer;
+      white-space: nowrap;
     }
     button:hover { background: #2a3640; }
-    main { display: grid; grid-template-columns: 1fr 260px; min-height: 0; }
-    .stage { min-width: 0; display: grid; place-items: center; background: #080b0e; overflow: hidden; }
+    .status {
+      color: #a9b7c5;
+      font-size: 13px;
+      margin-left: auto;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      min-height: 0;
+    }
+    .stage {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      background: #06080b;
+      overflow: hidden;
+      padding: 10px;
+    }
     canvas {
-      max-width: 100%; max-height: 100%; background: #050607;
-      outline: 1px solid #26313a; cursor: crosshair;
+      max-width: 100%;
+      max-height: 100%;
+      background: #050607;
+      outline: 1px solid #26313a;
+      cursor: crosshair;
+      image-rendering: auto;
     }
     aside {
-      border-left: 1px solid #26313a; background: #151b21; padding: 14px;
-      display: flex; flex-direction: column; gap: 12px;
+      border-left: 1px solid #26313a;
+      background: #151b21;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
     }
-    label { display: grid; gap: 6px; color: #a9b7c5; font-size: 13px; }
+    label {
+      display: grid;
+      gap: 6px;
+      color: #a9b7c5;
+      font-size: 13px;
+    }
     input {
-      width: 100%; height: 32px; border-radius: 6px; border: 1px solid #344451;
-      background: #0f1419; color: #e8edf2; padding: 0 10px;
+      width: 100%;
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid #344451;
+      background: #0f1419;
+      color: #e8edf2;
+      padding: 0 10px;
     }
-    .metric { font-size: 13px; color: #c6d0da; line-height: 1.6; }
-    .hint { color: #8695a3; font-size: 12px; line-height: 1.5; }
+    .metric {
+      font-size: 13px;
+      color: #c6d0da;
+      line-height: 1.7;
+    }
+    .hint {
+      color: #8695a3;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .kbd {
+      color: #d7e1eb;
+      background: #0f1419;
+      border: 1px solid #344451;
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
   </style>
 </head>
 <body>
@@ -62,16 +132,17 @@
       <div class="metric" id="metrics">
         Agent：未知<br>
         远程分辨率：未知<br>
-        帧率：0 FPS
+        接收帧率：0 FPS<br>
+        丢弃帧：0
       </div>
       <div class="hint">
-        点击画面后可发送键盘输入。演示版建议在本机或局域网使用，核心目标是验证实时画面、鼠标和键盘控制闭环。
+        双机演示时，在控制端浏览器打开本页，被控端运行 Agent。点击远程画面后可发送键盘输入，按 <span class="kbd">Esc</span> 可让画面失焦。
       </div>
     </aside>
   </main>
   <script>
     const canvas = document.getElementById('screen');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     const statusEl = document.getElementById('status');
     const metricsEl = document.getElementById('metrics');
     const tokenEl = document.getElementById('token');
@@ -84,6 +155,10 @@
     let agentID = '未知';
     let frameCount = 0;
     let fps = 0;
+    let droppedFrames = 0;
+    let latestBlob = null;
+    let decoding = false;
+    let lastMoveAt = 0;
 
     const params = new URLSearchParams(location.search);
     if (params.get('token')) tokenEl.value = params.get('token');
@@ -104,7 +179,7 @@
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${scheme}://${location.host}/control/ws?token=${encodeURIComponent(tokenEl.value)}`);
       ws.binaryType = 'blob';
-      ws.onopen = () => setStatus('已连接控制端');
+      ws.onopen = () => setStatus('已连接控制端，等待 Agent 画面');
       ws.onclose = () => setStatus('连接已断开');
       ws.onerror = () => setStatus('连接异常');
       ws.onmessage = event => {
@@ -112,7 +187,7 @@
           handleText(event.data);
           return;
         }
-        drawFrame(event.data);
+        queueFrame(event.data);
       };
       canvas.focus();
     }
@@ -131,15 +206,50 @@
       updateMetrics();
     }
 
-    function drawFrame(blob) {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
+    function queueFrame(blob) {
+      if (latestBlob) droppedFrames++;
+      latestBlob = blob;
+      if (!decoding) decodeNextFrame();
+    }
+
+    async function decodeNextFrame() {
+      if (!latestBlob) {
+        decoding = false;
+        return;
+      }
+      decoding = true;
+      const blob = latestBlob;
+      latestBlob = null;
+      try {
+        if ('createImageBitmap' in window) {
+          const bitmap = await createImageBitmap(blob);
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+        } else {
+          await drawViaImage(blob);
+        }
         frameCount++;
-      };
-      img.src = url;
+      } catch {
+        droppedFrames++;
+      }
+      requestAnimationFrame(decodeNextFrame);
+    }
+
+    function drawViaImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('decode failed'));
+        };
+        img.src = url;
+      });
     }
 
     function setStatus(text) {
@@ -147,7 +257,7 @@
     }
 
     function updateMetrics() {
-      metricsEl.innerHTML = `Agent：${escapeHtml(agentID)}<br>远程分辨率：${remoteWidth} x ${remoteHeight}<br>帧率：${fps} FPS`;
+      metricsEl.innerHTML = `Agent：${escapeHtml(agentID)}<br>远程分辨率：${remoteWidth} x ${remoteHeight}<br>接收帧率：${fps} FPS<br>丢弃帧：${droppedFrames}`;
     }
 
     function sendInput(payload) {
@@ -163,6 +273,9 @@
     }
 
     canvas.addEventListener('mousemove', event => {
+      const now = performance.now();
+      if (now - lastMoveAt < 16) return;
+      lastMoveAt = now;
       const point = toRemotePoint(event);
       sendInput({ event: 'mouse_move', ...point, screen_width: remoteWidth, screen_height: remoteHeight });
     });
@@ -196,6 +309,10 @@
 
     window.addEventListener('keydown', event => {
       if (document.activeElement !== canvas) return;
+      if (event.key === 'Escape') {
+        canvas.blur();
+        return;
+      }
       event.preventDefault();
       sendInput({
         event: 'key_down',
@@ -209,6 +326,7 @@
 
     window.addEventListener('keyup', event => {
       if (document.activeElement !== canvas) return;
+      if (event.key === 'Escape') return;
       event.preventDefault();
       sendInput({
         event: 'key_up',

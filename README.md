@@ -25,10 +25,40 @@ http://127.0.0.1:8080/?token=demo-token
 在 Windows 被控机器上运行：
 
 ```powershell
-go run .\cmd\agent --server ws://127.0.0.1:8080/agent/ws --token demo-token --id demo-agent --fps 8 --quality 60
+go run .\cmd\agent --server ws://127.0.0.1:8080/agent/ws --token demo-token --id demo-agent
 ```
 
 如果控制端服务在另一台机器上，将 `127.0.0.1` 替换为控制端机器的局域网 IP。
+
+## 双机演示推荐参数
+
+控制端机器启动服务：
+
+```powershell
+.\bin\remote-server.exe --addr :8080 --token demo-token
+```
+
+被控端机器连接控制端。将下面的 `192.168.1.10` 替换为控制端机器的局域网 IP。
+
+均衡模式，推荐优先使用：
+
+```powershell
+.\bin\remote-agent.exe --server ws://192.168.1.10:8080/agent/ws --token demo-token --id demo-agent --width 1920 --height 1080 --fps 15 --quality 70 --scale fast
+```
+
+流畅模式，适合网络一般或机器性能一般：
+
+```powershell
+.\bin\remote-agent.exe --server ws://192.168.1.10:8080/agent/ws --token demo-token --id demo-agent --width 1280 --height 720 --fps 20 --quality 60 --scale fast
+```
+
+高画质模式，适合局域网和性能较好的机器：
+
+```powershell
+.\bin\remote-agent.exe --server ws://192.168.1.10:8080/agent/ws --token demo-token --id demo-agent --width 1920 --height 1080 --fps 20 --quality 80 --scale fast
+```
+
+当前演示版最高建议设置到 `--fps 30`。如果出现卡顿，优先降低 `--quality`，其次降低 `--width` 和 `--height`。
 
 ## 本机单屏演示方式
 
@@ -43,7 +73,7 @@ go run .\cmd\agent --server ws://127.0.0.1:8080/agent/ws --token demo-token --id
 以 1920x1080 屏幕为例：
 
 ```powershell
-.\bin\remote-agent.exe --server ws://127.0.0.1:8080/agent/ws --token demo-token --id demo-agent --capture-left 0 --capture-top 0 --capture-width 960 --capture-height 1080 --width 960 --height 540 --fps 8 --quality 60
+.\bin\remote-agent.exe --server ws://127.0.0.1:8080/agent/ws --token demo-token --id demo-agent --capture-left 0 --capture-top 0 --capture-width 960 --capture-height 1080 --width 960 --height 540 --fps 15 --quality 70 --scale fast
 ```
 
 这样控制端页面只会显示左半边被控区域，鼠标点击也会映射到左半边区域，不会再无限递归。
